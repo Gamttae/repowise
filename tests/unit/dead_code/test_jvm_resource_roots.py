@@ -14,6 +14,7 @@ from pathlib import Path
 
 from repowise.core.analysis.dead_code import DeadCodeAnalyzer, DeadCodeKind
 from repowise.core.ingestion import ASTParser, FileTraverser, GraphBuilder
+from tests.unit.dead_code._helpers import _folded_symbol_names
 
 _COMMON = "common/src/main/java/org/sample/common"
 _RES = "app/src/main/resources"
@@ -86,11 +87,13 @@ def _report(root: Path):
 
 
 def _flagged(report) -> set[str]:
-    return {
+    names = {
         f.symbol_name if f.kind is DeadCodeKind.UNUSED_EXPORT else Path(f.file_path).name
         for f in report.findings
         if f.kind in (DeadCodeKind.UNUSED_EXPORT, DeadCodeKind.UNREACHABLE_FILE)
     }
+    # Symbols folded into their file's unreachable_file row (#7208).
+    return names | _folded_symbol_names(report)
 
 
 def test_classes_main_resources_name_are_not_reported(tmp_path: Path) -> None:
