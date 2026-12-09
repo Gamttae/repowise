@@ -17,6 +17,7 @@ from repowise.core.analysis.dead_code.jvm_reachability import defines_main
 from repowise.core.ingestion.graph.builder import GraphBuilder
 from repowise.core.ingestion.parser import ASTParser
 from repowise.core.ingestion.traverser import FileTraverser
+from tests.unit.dead_code._helpers import _folded_symbol_names
 
 _FILES = {
     "settings.gradle.kts": 'include("server", "tool", "worker", "shared")\n',
@@ -75,7 +76,12 @@ def _report(root: Path):
 
 
 def _of(report, kind: DeadCodeKind) -> set[str]:
-    return {f.symbol_name or f.file_path for f in report.findings if f.kind is kind}
+    names = {f.symbol_name or f.file_path for f in report.findings if f.kind is kind}
+    if kind in (DeadCodeKind.UNUSED_EXPORT, DeadCodeKind.UNUSED_INTERNAL):
+        # A symbol in a file nothing reaches is counted with the file's row
+        # (#7208): still reported, as evidence on the unreachable_file finding.
+        names |= _folded_symbol_names(report)
+    return names
 
 
 def test_program_modules_are_not_zombies_and_libraries_still_are(tmp_path: Path):
