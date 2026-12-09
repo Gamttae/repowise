@@ -17,6 +17,7 @@ from repowise.core.analysis.dead_code import DeadCodeAnalyzer, DeadCodeKind
 from repowise.core.ingestion import ASTParser, FileTraverser, GraphBuilder
 from repowise.core.ingestion.models import REGISTRATION_HINT
 from repowise.core.ingestion.python_registrars import registering_functions
+from tests.unit.dead_code._helpers import _folded_symbol_names
 
 _REGISTRY = """\
 import functools
@@ -144,7 +145,9 @@ def _build(root: Path) -> tuple[nx.DiGraph, dict[str, bytes]]:
 def _unused_internals(root: Path) -> set[str]:
     graph, source_map = _build(root)
     report = DeadCodeAnalyzer(graph, source_map=source_map).analyze({"min_confidence": 0.0})
-    return {f.symbol_name for f in report.findings if f.kind is DeadCodeKind.UNUSED_INTERNAL}
+    names = {f.symbol_name for f in report.findings if f.kind is DeadCodeKind.UNUSED_INTERNAL}
+    # Internals folded into their file's unreachable_file row (#7208).
+    return names | _folded_symbol_names(report)
 
 
 def _write(root: Path, files: dict[str, str]) -> Path:
