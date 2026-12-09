@@ -85,6 +85,7 @@ class TestDeclarationNeverFlagged:
         # trade a false positive for a silent false negative.
         graph = _build_graph(
             {
+                "src/main.cpp": {"node_type": "file", "language": "cpp"},
                 "src/orphan.h": {
                     "node_type": "file",
                     "language": "cpp",
@@ -100,7 +101,8 @@ class TestDeclarationNeverFlagged:
                         }
                     ],
                 }
-            }
+            },
+            edges=[("src/main.cpp", "src/orphan.h", {"edge_type": "imports"})],
         )
         assert _unused_export_symbols(graph) == {"Vanished"}
 
@@ -148,6 +150,7 @@ class TestTypeDeclarationNeverFlagged:
         # must still be reported, or the guard has bought a false negative.
         graph = _build_graph(
             {
+                "src/main.cpp": {"node_type": "file", "language": "cpp"},
                 "src/env.h": {
                     "node_type": "file",
                     "language": "cpp",
@@ -163,7 +166,8 @@ class TestTypeDeclarationNeverFlagged:
                         }
                     ],
                 }
-            }
+            },
+            edges=[("src/main.cpp", "src/env.h", {"edge_type": "imports"})],
         )
         assert _unused_export_symbols(graph) == {"Env"}
 
@@ -172,6 +176,7 @@ class TestTypeDeclarationNeverFlagged:
         # declaration, and a stray flag must not silence another language.
         graph = _build_graph(
             {
+                "src/main.ts": {"node_type": "file", "language": "typescript"},
                 "src/model.ts": {
                     "node_type": "file",
                     "language": "typescript",
@@ -187,6 +192,7 @@ class TestTypeDeclarationNeverFlagged:
                         }
                     ],
                 }
-            }
+            },
+            edges=[("src/main.ts", "src/model.ts", {"edge_type": "imports"})],
         )
         assert _unused_export_symbols(graph) == {"Env"}
