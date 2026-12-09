@@ -24,6 +24,7 @@ from repowise.core.analysis.dead_code.file_reachability import (
 from repowise.core.code_origin import code_origin, declares_test
 from repowise.core.ingestion.models import HeritageRelation
 from repowise.core.test_paths import paired_test_names
+from tests.unit.dead_code._helpers import _folded_symbol_names
 
 _CLASSES = "force-app/main/default/classes"
 
@@ -103,9 +104,9 @@ def test_a_class_nothing_names_is_unreachable() -> None:
     graph, sources = _service_graph()
     report = _analyze(graph, sources)
     assert _dead_files(report) == {f"{_CLASSES}/OrderService.cls"}
-    export = next(f for f in report.findings if f.kind is DeadCodeKind.UNUSED_EXPORT)
-    assert export.symbol_name == "OrderService"
-    assert not export.safe_to_delete
+    # The class's unused_export row folds into the file finding (#7208): it is
+    # still reported, as evidence on the unreachable_file finding.
+    assert "OrderService" in _folded_symbol_names(report)
 
 
 def test_a_name_written_in_another_case_is_a_use() -> None:
