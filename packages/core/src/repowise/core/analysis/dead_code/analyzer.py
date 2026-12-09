@@ -167,6 +167,38 @@ IMPORTED_BY_UNREAD_FILE_CONFIDENCE = 0.3
 logger = structlog.get_logger(__name__)
 
 
+
+def _fold_symbol_findings_into_unreachable_files(
+    findings: list[DeadCodeFindingData],
+) -> list[DeadCodeFindingData]:
+    """Count a dead file once: drop symbol findings its ``unreachable_file`` row covers.
+
+    A file nothing reaches comes back as one ``unreachable_file`` and one
+    ``unused_export``/``unused_internal`` per symbol it declares, so totals
+    and reclaimable lines count the same dead file two or more times. The
+    symbol finding's names join the file finding's evidence. Runs after
+    ``_settle`` and the ``min_confidence`` filter, so a file finding either
+    of those dropped leaves its symbol findings in place. Returns a new list.
+    """
+    dead_files = {
+        f.file_path: f for f in findings if f.kind is DeadCodeKind.UNREACHABLE_FILE
+    }
+    if not dead_files:
+        return findings
+    kept: list[DeadCodeFindingData] = []
+    for f in findings:
+        if (
+            f.kind in (DeadCodeKind.UNUSED_EXPORT, DeadCodeKind.UNUSED_INTERNAL)
+            and f.file_path in dead_files
+        ):
+            name = f.symbol_name or f.file_path
+            dead_files[f.file_path].evidence.append(
+                f"Declares {name}, also {f.kind.value}; counted with this file."
+            )
+            continue
+        kept.append(f)
+    return kept
+
 class DeadCodeAnalyzer:
     """Detects unreachable files, unused exports, unused internals, and
     zombie packages using the dependency graph and git metadata.
@@ -353,6 +385,7 @@ class DeadCodeAnalyzer:
         min_conf = cfg.get("min_confidence", RISK_CAP_CONFIDENCE)
         hidden_below_threshold = sum(1 for f in findings if f.confidence < min_conf)
         findings = [f for f in findings if f.confidence >= min_conf]
+        findings = _fold_symbol_findings_into_unreachable_files(findings)
 
         return DeadCodeReport.from_findings(
             findings, hidden_below_threshold=hidden_below_threshold
@@ -909,4 +942,4 @@ _LEADING_RELATIVE_RE = re.compile(r"^(?:\.{1,2}/)+")
 
 _MODULE_EXTENSIONS = frozenset(
     {"ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts", "vue", "svelte", "astro", "py"}
-)
+            )
