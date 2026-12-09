@@ -942,4 +942,4 @@ _LEADING_RELATIVE_RE = re.compile(r"^(?:\.{1,2}/)+")
 
 _MODULE_EXTENSIONS = frozenset(
     {"ts", "tsx", "js", "jsx", "mjs", "cjs", "mts", "cts", "vue", "svelte", "astro", "py"}
-            )
+)
