@@ -15,6 +15,7 @@ from repowise.core.analysis.dead_code import DeadCodeAnalyzer, DeadCodeKind
 from repowise.core.analysis.dead_code.analyzer import _is_framework_registered
 from repowise.core.analysis.dead_code.meta_annotations import MetaAnnotations
 from repowise.core.ingestion import ASTParser, FileTraverser, GraphBuilder
+from tests.unit.dead_code._helpers import _folded_symbol_names
 
 _UI = "ui/src/main/kotlin/org/sample/ui"
 
@@ -112,7 +113,11 @@ def _report(root: Path, files: dict[str, str] | None = None):
 
 
 def _of(report, kind: DeadCodeKind) -> set[str]:
-    return {f.symbol_name or Path(f.file_path).name for f in report.findings if f.kind is kind}
+    names = {f.symbol_name or Path(f.file_path).name for f in report.findings if f.kind is kind}
+    if kind in (DeadCodeKind.UNUSED_EXPORT, DeadCodeKind.UNUSED_INTERNAL):
+        # Symbols folded into their file's unreachable_file row (#7208).
+        names |= _folded_symbol_names(report)
+    return names
 
 
 def test_previews_are_never_flagged(tmp_path: Path):
