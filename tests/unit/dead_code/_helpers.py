@@ -58,3 +58,20 @@ def _build_graph(
         else:
             g.add_edge(edge[0], edge[1])
     return g
+
+
+def _folded_symbol_names(report) -> set[str]:
+    """Symbol names folded into an ``unreachable_file`` finding's evidence (#7208).
+
+    A symbol finding whose file already has an ``unreachable_file`` finding is
+    counted with the file: the row drops and the name joins the file finding's
+    evidence. Tests that ask "is this name still reported" union these in.
+    """
+    names: set[str] = set()
+    for f in report.findings:
+        if f.kind.value != "unreachable_file":
+            continue
+        for line in f.evidence:
+            if line.startswith("Declares ") and line.endswith("counted with this file."):
+                names.add(line[len("Declares "):line.index(",", len("Declares "))])
+    return names
