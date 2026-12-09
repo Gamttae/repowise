@@ -23,6 +23,7 @@ from repowise.core.analysis.dead_code.file_reachability import (
 )
 from repowise.core.ingestion.resolvers.dotnet.index import build_index
 from repowise.core.ingestion.resolvers.dotnet.msbuild import parse_csproj
+from tests.unit.dead_code._helpers import _folded_symbol_names
 
 
 def _csproj(refs: tuple[str, ...] = (), compiles: tuple[str, ...] = ()) -> str:
@@ -389,6 +390,10 @@ def test_an_export_used_only_in_its_own_file_is_demoted_not_dropped(tmp_path: Pa
         "App/Create.cs", "CreateRequest", kind="class", visibility="public",
         start_line=1, end_line=1,
     )
+    # The endpoint's file is reachable (its project names Create), so its
+    # demoted export is not folded into an unreachable_file row (#7208).
+    repo._symbol("App/Create.cs", "Create", kind="class", visibility="public")
+    repo.file("App/Program.cs", "class Program { static void Main() { new Create(); } }\n", types=("Program",))
     report = DeadCodeAnalyzer(
         repo.graph,
         source_map=repo.source_map,
@@ -437,11 +442,14 @@ def _extension_block_findings(tmp_path: Path, main_body: str) -> set[tuple[str, 
         source_map=sources,
         repo_root=tmp_path,
     ).analyze({"min_confidence": 0.0})
-    return {
+    findings = {
         (f.kind.value, f.symbol_name)
         for f in report.findings
         if f.file_path == "App/Extensions/StringExtensions.cs"
     }
+    # A dead holder's block folds into the file's unreachable_file row (#7208).
+    findings |= {("unused_export", name) for name in _folded_symbol_names(report)}
+    return findings
 
 
 def test_a_called_extension_block_keeps_its_holder(tmp_path: Path) -> None:
